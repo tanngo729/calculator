@@ -1,0 +1,105 @@
+   1 import Key from './Key'
+   2 
+   3 export default function Keypad({ actions, state }) {
+   4   const { shift, valueRaw } = state
+   5   const { toggleShift } = actions
+   6 
+   7   const press = (main, shifted) => () => {
+   8     const action = shift && shifted ? shifted : main
+   9     action()
+  10     if (shift) toggleShift()
+  11   }
+  12 
+  13   const {
+  14     inputNumber, inputDot, inputOperator, inputParen, inputFn, inputConst, inputVar,
+  15     clear, del, evaluate, toggleAngle, insertAns, toggleSCI, toggleSD, storeVar,
+  16   } = actions
+  17 
+  18   const storeOrRecall = (letter) => () => {
+  19     if (shift) {
+  20       storeVar(letter, Number(valueRaw))
+  21       toggleShift()
+  22     } else {
+  23       inputVar(letter)
+  24     }
+  25   }
+  26 
+  27   return (
+  28     <div className="mt-3 space-y-2">
+  29       {/* Row: soft keys similar to fx */}
+  30       <div className="grid grid-cols-6 gap-2">
+  31         <Key label="OPTN" onPress={() => {}} />
+  32         <Key label="CALC" onPress={() => {}} />
+  33         <Key label="x^2" subLabel="x^3" onPress={press(() => inputOperator('^2'), () => inputOperator('^3'))} />
+  34         <Key label="sqrt" subLabel="cuberoot" onPress={press(() => inputFn('sqrt'), () => inputOperator('^(1/3)'))} />
+  35         <Key label="1/x" onPress={() => inputOperator('^(-1)')} />
+  36         <Key label="^" onPress={() => inputOperator('^')} />
+  37       </div>
+  38 
+  39       {/* Row: functions */}
+  40       <div className="grid grid-cols-6 gap-2">
+  41         <Key label="log" onPress={() => inputFn('log')} />
+  42         <Key label="ln" onPress={() => inputFn('ln')} />
+  43         <Key label="sin" subLabel="asin" onPress={press(() => inputFn('sin'), () => inputFn('asin'))} />
+  44         <Key label="cos" subLabel="acos" onPress={press(() => inputFn('cos'), () => inputFn('acos'))} />
+  45         <Key label="tan" subLabel="atan" onPress={press(() => inputFn('tan'), () => inputFn('atan'))} />
+  46         <Key label="DRG" onPress={toggleAngle} />
+  47       </div>
+  48 
+  49       {/* Row: parentheses/constants/tools */}
+  50       <div className="grid grid-cols-6 gap-2">
+  51         <Key label="(" onPress={() => inputParen('(')} />
+  52         <Key label=")" onPress={() => inputParen(')')} />
+  53         <Key label="π" onPress={() => inputConst('pi')} />
+  54         <Key label="e" onPress={() => inputConst('e')} />
+  55         <Key label="x!" onPress={() => inputOperator('!')} />
+  56         <Key label="S↔D" onPress={toggleSD} />
+  57       </div>
+  58 
+  59       {/* Row: control + right column like DEL/AC */}
+  60       <div className="grid grid-cols-6 gap-2">
+  61         <Key label="7" onPress={() => inputNumber('7')} />
+  62         <Key label="8" onPress={() => inputNumber('8')} />
+  63         <Key label="9" onPress={() => inputNumber('9')} />
+  64         <Key label="DEL" color="light" onPress={del} />
+  65         <Key label="AC" color="accent" onPress={clear} />
+  66         <Key label="%" onPress={() => inputOperator('%')} />
+  67       </div>
+  68 
+  69       <div className="grid grid-cols-6 gap-2">
+  70         <Key label="4" onPress={() => inputNumber('4')} />
+  71         <Key label="5" onPress={() => inputNumber('5')} />
+  72         <Key label="6" onPress={() => inputNumber('6')} />
+  73         <Key label="×" onPress={() => inputOperator('*')} />
+  74         <Key label="÷" onPress={() => inputOperator('/')} />
+  75         <Key label="Ans" onPress={insertAns} />
+  76       </div>
+  77 
+  78       <div className="grid grid-cols-6 gap-2">
+  79         <Key label="1" onPress={() => inputNumber('1')} />
+  80         <Key label="2" onPress={() => inputNumber('2')} />
+  81         <Key label="3" onPress={() => inputNumber('3')} />
+  82         <Key label="+" onPress={() => inputOperator('+')} />
+  83         <Key label="-" onPress={() => inputOperator('-')} />
+  84         <Key label="ENG" onPress={toggleSCI} />
+  85       </div>
+  86 
+  87       <div className="grid grid-cols-6 gap-2">
+  88         <Key label="0" wide onPress={() => inputNumber('0')} />
+  89         <Key label="." onPress={inputDot} />
+  90         <Key label="10^x" subLabel="e^x" onPress={press(() => inputFn('exp10'), () => inputFn('exp'))} />
+  91         <Key label="=" color="orange" onPress={evaluate} />
+  92       </div>
+  93 
+  94       {/* Memory row */}
+  95       <div className="grid grid-cols-6 gap-2">
+  96         <Key label="STO" onPress={() => {}} />
+  97         <Key label="RCL" onPress={() => {}} />
+  98         <Key label="A" onPress={storeOrRecall('A')} />
+  99         <Key label="B" onPress={storeOrRecall('B')} />
+ 100         <Key label="C" onPress={storeOrRecall('C')} />
+ 101         <Key label="D" onPress={storeOrRecall('D')} />
+ 102       </div>
+ 103     </div>
+ 104   )
+ 105 }

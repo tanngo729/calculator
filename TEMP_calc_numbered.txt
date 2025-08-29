@@ -1,0 +1,208 @@
+   1 import { useEffect, useMemo, useState } from 'react'
+   2 
+   3 function trimResult(num) {
+   4   if (num === Infinity || num === -Infinity || Number.isNaN(num)) return 'Error'
+   5   const str = String(num)
+   6   if (str.includes('e')) return num.toPrecision(10).replace(/\.0+$/,'')
+   7   // Limit to ~12 meaningful digits
+   8   const asFixed = Number(num.toPrecision(12))
+   9   return String(asFixed)
+  10 }
+  11 
+  12 export default function Calculator() {
+  13   const [display, setDisplay] = useState('0')
+  14   const [operator, setOperator] = useState(null) // '+', '-', '×', '÷'
+  15   const [prevValue, setPrevValue] = useState(null)
+  16   const [waiting, setWaiting] = useState(false)
+  17 
+  18   const canClear = useMemo(() => display !== '0' || prevValue !== null || operator !== null, [display, prevValue, operator])
+  19 
+  20   const inputDigit = (d) => {
+  21     setDisplay((cur) => {
+  22       if (waiting) {
+  23         setWaiting(false)
+  24         return d
+  25       }
+  26       if (cur === '0') return d
+  27       if (cur === '-0') return '-' + d
+  28       return cur + d
+  29     })
+  30   }
+  31 
+  32   const inputDot = () => {
+  33     setDisplay((cur) => {
+  34       if (waiting) {
+  35         setWaiting(false)
+  36         return '0.'
+  37       }
+  38       if (cur.includes('.')) return cur
+  39       return cur + '.'
+  40     })
+  41   }
+  42 
+  43   const toggleSign = () => {
+  44     setDisplay((cur) => (cur.startsWith('-') ? cur.slice(1) : '-' + cur))
+  45   }
+  46 
+  47   const clearAll = () => {
+  48     setDisplay('0')
+  49     setOperator(null)
+  50     setPrevValue(null)
+  51     setWaiting(false)
+  52   }
+  53 
+  54   const delOne = () => {
+  55     setDisplay((cur) => {
+  56       if (waiting) return cur
+  57       if (cur.length <= 1 || (cur.length === 2 && cur.startsWith('-'))) return '0'
+  58       return cur.slice(0, -1)
+  59     })
+  60   }
+  61 
+  62   const percent = () => {
+  63     setDisplay((cur) => {
+  64       const n = parseFloat(cur)
+  65       if (Number.isNaN(n)) return '0'
+  66       return trimResult(n / 100)
+  67     })
+  68   }
+  69 
+  70   const doCompute = (a, op, b) => {
+  71     if (op === '+') return a + b
+  72     if (op === '-') return a - b
+  73     if (op === '×') return a * b
+  74     if (op === '÷') return b === 0 ? Infinity : a / b
+  75     return b
+  76   }
+  77 
+  78   const chooseOperator = (op) => {
+  79     const cur = parseFloat(display)
+  80     if (operator && prevValue !== null && !waiting) {
+  81       const result = doCompute(prevValue, operator, cur)
+  82       const trimmed = trimResult(result)
+  83       setPrevValue(Number(trimmed))
+  84       setDisplay(trimmed)
+  85       setOperator(op)
+  86       setWaiting(true)
+  87       return
+  88     }
+  89     setPrevValue(cur)
+  90     setOperator(op)
+  91     setWaiting(true)
+  92   }
+  93 
+  94   const equals = () => {
+  95     if (!operator || prevValue === null) return
+  96     const cur = parseFloat(display)
+  97     const result = doCompute(prevValue, operator, cur)
+  98     const trimmed = trimResult(result)
+  99     setDisplay(trimmed)
+ 100     setOperator(null)
+ 101     setPrevValue(null)
+ 102     setWaiting(false)
+ 103   }
+ 104 
+ 105   useEffect(() => {
+ 106     const onKey = (e) => {
+ 107       const { key } = e
+ 108       if (/^[0-9]$/.test(key)) return inputDigit(key)
+ 109       if (key === '.') return inputDot()
+ 110       if (key === 'Enter' || key === '=') return equals()
+ 111       if (key === '+') return chooseOperator('+')
+ 112       if (key === '-') return chooseOperator('-')
+ 113       if (key === '*' || key.toLowerCase() === 'x') return chooseOperator('×')
+ 114       if (key === '/') return chooseOperator('÷')
+ 115       if (key === '%') return percent()
+ 116       if (key === 'Backspace') return delOne()
+ 117       if (key.toLowerCase() === 'c' || key === 'Escape') return clearAll()
+ 118     }
+ 119     window.addEventListener('keydown', onKey)
+ 120     return () => window.removeEventListener('keydown', onKey)
+ 121   }, [display, operator, prevValue, waiting])
+ 122 
+ 123   const Button = ({ label, kind = 'num', onClick, className = '' }) => {
+ 124     const base =
+ 125       'flex items-center justify-center select-none rounded-lg text-lg sm:text-xl font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-gray-900 active:scale-[0.98] transition'
+ 126     const styles = {
+ 127       num: 'bg-gray-700 hover:bg-gray-600 focus:ring-indigo-400',
+ 128       op: 'bg-orange-500 hover:bg-orange-400 text-white focus:ring-orange-300',
+ 129       fn: 'bg-gray-600 hover:bg-gray-500 text-white focus:ring-sky-300',
+ 130     }
+ 131     return (
+ 132       <button
+ 133         type="button"
+ 134         aria-label={label}
+ 135         className={`${base} ${styles[kind]} ${className}`}
+ 136         onClick={onClick}
+ 137       >
+ 138         {label}
+ 139       </button>
+ 140     )
+ 141   }
+ 142 
+ 143   // Compose expression (top line) and result (bottom line)
+ 144   const expressionText = useMemo(() => {
+ 145     if (operator && prevValue !== null) {
+ 146       if (waiting) return `${trimResult(prevValue)} ${operator}`
+ 147       return `${trimResult(prevValue)} ${operator} ${display}`
+ 148     }
+ 149     return ''
+ 150   }, [operator, prevValue, waiting, display])
+ 151 
+ 152   const resultText = useMemo(() => {
+ 153     // If we have a full expression, show live result; else current display
+ 154     const cur = parseFloat(display)
+ 155     const hasCur = !Number.isNaN(cur)
+ 156     if (operator && prevValue !== null && hasCur && !waiting) {
+ 157       const result = doCompute(prevValue, operator, cur)
+ 158       return trimResult(result)
+ 159     }
+ 160     return display
+ 161   }, [operator, prevValue, waiting, display])
+ 162 
+ 163   return (
+ 164     <div className="bg-gray-800 rounded-2xl p-4 shadow-2xl shadow-black/40">
+ 165       <div
+ 166         aria-live="polite"
+ 167         className="mb-4 h-24 sm:h-28 rounded-xl bg-black/40 text-right px-4 py-3 flex flex-col justify-end overflow-x-auto"
+ 168       >
+ 169         <span className="text-sm sm:text-base text-gray-300/80 tabular-nums tracking-tight">
+ 170           {expressionText}
+ 171         </span>
+ 172         <span className="text-3xl sm:text-4xl tabular-nums tracking-tight">
+ 173           {resultText}
+ 174         </span>
+ 175       </div>
+ 176 
+ 177       <div className="grid grid-cols-4 gap-3">
+ 178         <Button label={canClear ? 'C' : 'AC'} kind="fn" onClick={clearAll} />
+ 179         <Button label="±" kind="fn" onClick={toggleSign} />
+ 180         <Button label="%" kind="fn" onClick={percent} />
+ 181         <Button label="÷" kind="op" onClick={() => chooseOperator('÷')} />
+ 182 
+ 183         <Button label="7" onClick={() => inputDigit('7')} />
+ 184         <Button label="8" onClick={() => inputDigit('8')} />
+ 185         <Button label="9" onClick={() => inputDigit('9')} />
+ 186         <Button label="×" kind="op" onClick={() => chooseOperator('×')} />
+ 187 
+ 188         <Button label="4" onClick={() => inputDigit('4')} />
+ 189         <Button label="5" onClick={() => inputDigit('5')} />
+ 190         <Button label="6" onClick={() => inputDigit('6')} />
+ 191         <Button label="-" kind="op" onClick={() => chooseOperator('-')} />
+ 192 
+ 193         <Button label="1" onClick={() => inputDigit('1')} />
+ 194         <Button label="2" onClick={() => inputDigit('2')} />
+ 195         <Button label="3" onClick={() => inputDigit('3')} />
+ 196         <Button label="+" kind="op" onClick={() => chooseOperator('+')} />
+ 197 
+ 198         <Button label="0" className="col-span-2" onClick={() => inputDigit('0')} />
+ 199         <Button label="." onClick={inputDot} />
+ 200         <Button label="=" kind="op" onClick={equals} />
+ 201       </div>
+ 202       <div className="mt-3 flex justify-between text-xs text-gray-400">
+ 203         <span className="select-none">Keys: 0-9 . + - * / =</span>
+ 204         <span className="select-none">C: Esc / C, Del: Backspace</span>
+ 205       </div>
+ 206     </div>
+ 207   )
+ 208 }

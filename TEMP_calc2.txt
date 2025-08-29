@@ -1,0 +1,236 @@
+   1 import { useEffect, useMemo, useState } from 'react'
+   2 
+   3 function trimResult(num) {
+   4   if (num === Infinity || num === -Infinity || Number.isNaN(num)) return 'Error'
+   5   const str = String(num)
+   6   if (str.includes('e')) return num.toPrecision(10).replace(/\.0+$/, '')
+   7   const asFixed = Number(num.toPrecision(12))
+   8   return String(asFixed)
+   9 }
+  10 
+  11 export default function Calculator() {
+  12   const [display, setDisplay] = useState('0')
+  13   const [operator, setOperator] = useState(null) // '+', '-', '*', '/'
+  14   const [prevValue, setPrevValue] = useState(null)
+  15   const [waiting, setWaiting] = useState(false)
+  16 
+  17   const canClear = useMemo(
+  18     () => display !== '0' || prevValue !== null || operator !== null,
+  19     [display, prevValue, operator]
+  20   )
+  21 
+  22   const inputDigit = (d) => {
+  23     setDisplay((cur) => {
+  24       if (waiting) {
+  25         setWaiting(false)
+  26         return d
+  27       }
+  28       if (cur === '0') return d
+  29       if (cur === '-0') return '-' + d
+  30       return cur + d
+  31     })
+  32   }
+  33 
+  34   const inputDot = () => {
+  35     setDisplay((cur) => {
+  36       if (waiting) {
+  37         setWaiting(false)
+  38         return '0.'
+  39       }
+  40       if (cur.includes('.')) return cur
+  41       return cur + '.'
+  42     })
+  43   }
+  44 
+  45   const toggleSign = () => {
+  46     setDisplay((cur) => (cur.startsWith('-') ? cur.slice(1) : '-' + cur))
+  47   }
+  48 
+  49   const clearAll = () => {
+  50     setDisplay('0')
+  51     setOperator(null)
+  52     setPrevValue(null)
+  53     setWaiting(false)
+  54   }
+  55 
+  56   const delOne = () => {
+  57     setDisplay((cur) => {
+  58       if (waiting) return cur
+  59       if (cur.length <= 1 || (cur.length === 2 && cur.startsWith('-'))) return '0'
+  60       return cur.slice(0, -1)
+  61     })
+  62   }
+  63 
+  64   const percent = () => {
+  65     setDisplay((cur) => {
+  66       const n = parseFloat(cur)
+  67       if (Number.isNaN(n)) return '0'
+  68       return trimResult(n / 100)
+  69     })
+  70   }
+  71 
+  72   const square = () => {
+  73     setDisplay((cur) => {
+  74       const n = parseFloat(cur)
+  75       if (Number.isNaN(n)) return cur
+  76       return trimResult(n * n)
+  77     })
+  78   }
+  79 
+  80   const sqrt = () => {
+  81     setDisplay((cur) => {
+  82       const n = parseFloat(cur)
+  83       if (Number.isNaN(n) || n < 0) return 'Error'
+  84       return trimResult(Math.sqrt(n))
+  85     })
+  86   }
+  87 
+  88   const reciprocal = () => {
+  89     setDisplay((cur) => {
+  90       const n = parseFloat(cur)
+  91       if (Number.isNaN(n)) return cur
+  92       return trimResult(1 / n)
+  93     })
+  94   }
+  95 
+  96   const doCompute = (a, op, b) => {
+  97     if (op === '+') return a + b
+  98     if (op === '-') return a - b
+  99     if (op === '*') return a * b
+ 100     if (op === '/') return b === 0 ? Infinity : a / b
+ 101     return b
+ 102   }
+ 103 
+ 104   const chooseOperator = (op) => {
+ 105     const cur = parseFloat(display)
+ 106     if (operator && prevValue !== null && !waiting) {
+ 107       const result = doCompute(prevValue, operator, cur)
+ 108       const trimmed = trimResult(result)
+ 109       setPrevValue(Number(trimmed))
+ 110       setDisplay(trimmed)
+ 111       setOperator(op)
+ 112       setWaiting(true)
+ 113       return
+ 114     }
+ 115     setPrevValue(cur)
+ 116     setOperator(op)
+ 117     setWaiting(true)
+ 118   }
+ 119 
+ 120   const equals = () => {
+ 121     if (!operator || prevValue === null) return
+ 122     const cur = parseFloat(display)
+ 123     const result = doCompute(prevValue, operator, cur)
+ 124     const trimmed = trimResult(result)
+ 125     setDisplay(trimmed)
+ 126     setOperator(null)
+ 127     setPrevValue(null)
+ 128     setWaiting(false)
+ 129   }
+ 130 
+ 131   useEffect(() => {
+ 132     const onKey = (e) => {
+ 133       const { key } = e
+ 134       if (/^[0-9]$/.test(key)) return inputDigit(key)
+ 135       if (key === '.') return inputDot()
+ 136       if (key === 'Enter' || key === '=') return equals()
+ 137       if (key === '+') return chooseOperator('+')
+ 138       if (key === '-') return chooseOperator('-')
+ 139       if (key === '*' || key.toLowerCase() === 'x') return chooseOperator('*')
+ 140       if (key === '/') return chooseOperator('/')
+ 141       if (key === '%') return percent()
+ 142       if (key.toLowerCase() === 's') return square()
+ 143       if (key.toLowerCase() === 'q') return sqrt()
+ 144       if (key.toLowerCase() === 'r') return reciprocal()
+ 145       if (key === 'Backspace') return delOne()
+ 146       if (key.toLowerCase() === 'c' || key === 'Escape') return clearAll()
+ 147     }
+ 148     window.addEventListener('keydown', onKey)
+ 149     return () => window.removeEventListener('keydown', onKey)
+ 150   }, [display, operator, prevValue, waiting])
+ 151 
+ 152   const Button = ({ label, kind = 'num', onClick, className = '' }) => {
+ 153     const base =
+ 154       'flex items-center justify-center select-none rounded-xl text-lg sm:text-xl font-semibold active:scale-[0.98] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900'
+ 155     const styles = {
+ 156       num: 'bg-gray-700 hover:bg-gray-600 text-white focus-visible:ring-indigo-400',
+ 157       op: 'bg-gradient-to-b from-orange-500 to-orange-600 hover:from-orange-400 hover:to-orange-500 text-white shadow-md shadow-orange-900/20 focus-visible:ring-orange-300',
+ 158       fn: 'bg-gray-600 hover:bg-gray-500 text-white focus-visible:ring-sky-300',
+ 159     }
+ 160     return (
+ 161       <button type="button" aria-label={label} className={`${base} ${styles[kind]} ${className}`} onClick={onClick}>
+ 162         {label}
+ 163       </button>
+ 164     )
+ 165   }
+ 166 
+ 167   const expressionText = useMemo(() => {
+ 168     if (operator && prevValue !== null) {
+ 169       if (waiting) return `${trimResult(prevValue)} ${operator}`
+ 170       return `${trimResult(prevValue)} ${operator} ${display}`
+ 171     }
+ 172     return ''
+ 173   }, [operator, prevValue, waiting, display])
+ 174 
+ 175   const resultText = useMemo(() => {
+ 176     const cur = parseFloat(display)
+ 177     const hasCur = !Number.isNaN(cur)
+ 178     if (operator && prevValue !== null && hasCur && !waiting) {
+ 179       const result = doCompute(prevValue, operator, cur)
+ 180       return trimResult(result)
+ 181     }
+ 182     return display
+ 183   }, [operator, prevValue, waiting, display])
+ 184 
+ 185   return (
+ 186     <div className="w-full max-w-xs mx-auto">
+ 187       <div className="rounded-3xl p-5 bg-gradient-to-b from-gray-800 to-gray-900 shadow-2xl shadow-black/40 border border-white/5">
+ 188         <div className="mb-4 h-24 sm:h-28 rounded-2xl bg-black/40 text-right px-4 py-3 flex flex-col justify-end backdrop-blur">
+ 189           <span className="text-sm sm:text-base text-gray-300/80 tabular-nums tracking-tight">
+ 190             {expressionText}
+ 191           </span>
+ 192           <span className="text-3xl sm:text-4xl tabular-nums tracking-tight text-white">
+ 193             {resultText}
+ 194           </span>
+ 195         </div>
+ 196 
+ 197         <div className="grid grid-cols-4 gap-3">
+ 198           <Button label={canClear ? 'C' : 'AC'} kind="fn" onClick={clearAll} />
+ 199           <Button label="±" kind="fn" onClick={toggleSign} />
+ 200         <Button label="%" kind="fn" onClick={percent} />
+ 201         <Button label="÷" kind="op" onClick={() => chooseOperator('/')} />
+ 202 
+ 203           {/* Extra functions */}
+ 204           <Button label="x²" kind="fn" onClick={square} />
+ 205           <Button label="√x" kind="fn" onClick={sqrt} />
+ 206           <Button label="1/x" kind="fn" onClick={reciprocal} />
+ 207           <Button label="DEL" kind="fn" onClick={delOne} />
+ 208 
+ 209           <Button label="7" onClick={() => inputDigit('7')} />
+ 210           <Button label="8" onClick={() => inputDigit('8')} />
+ 211           <Button label="9" onClick={() => inputDigit('9')} />
+ 212           <Button label="×" kind="op" onClick={() => chooseOperator('*')} />
+ 213 
+ 214           <Button label="4" onClick={() => inputDigit('4')} />
+ 215           <Button label="5" onClick={() => inputDigit('5')} />
+ 216           <Button label="6" onClick={() => inputDigit('6')} />
+ 217           <Button label="-" kind="op" onClick={() => chooseOperator('-')} />
+ 218 
+ 219           <Button label="1" onClick={() => inputDigit('1')} />
+ 220           <Button label="2" onClick={() => inputDigit('2')} />
+ 221           <Button label="3" onClick={() => inputDigit('3')} />
+ 222           <Button label="+" kind="op" onClick={() => chooseOperator('+')} />
+ 223 
+ 224           <Button label="0" className="col-span-2" onClick={() => inputDigit('0')} />
+ 225           <Button label="." onClick={inputDot} />
+ 226           <Button label="=" kind="op" onClick={equals} />
+ 227         </div>
+ 228         <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-gray-400">
+ 229           <span className="select-none">Keys: 0-9 . + - * / =</span>
+ 230           <span className="select-none">C: Esc/C, DEL: Backspace</span>
+ 231           <span className="select-none">x²: S, √x: Q, 1/x: R</span>
+ 232         </div>
+ 233       </div>
+ 234     </div>
+ 235   )
+ 236 }
